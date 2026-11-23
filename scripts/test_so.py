@@ -155,7 +155,7 @@ def main():
     print(f"[*] Constructor will bootstrap Crystal runtime...")
 
     try:
-        lib = ctypes.CDLL(so_path, mode=ctypes.RTLD_NOW)
+        lib = ctypes.CDLL(so_path, mode=os.RTLD_NOW)
     except OSError as e:
         print(f"[!] dlopen failed: {e}")
         print()
