@@ -49,6 +49,7 @@ BOF_REGISTRY = {
     "krb_listccaches": ({},                                                              "Kerberos ccache list",               False,  ["linux"]),
     "krb_dump_kirbi":  ({"ccache_path": "/tmp/nonexistent.ccache"},                     "Dump kirbi (expect fail)",           True,   ["linux"]),
     "last":            ({},                                                              "Last logins",                        False),
+    "launchagent":     ({"action": "list"},                                              "LaunchAgent list",                 False,  ["linux"]),
     "mkdir":           ({"directory": f"{TMP_PREFIX}_dir"},                             "Create test dir",                    False),
     "mounts":          ({},                                                              "Mounted filesystems",                False),
     "mv":              ({"source": f"{TMP_PREFIX}_mv_src",
@@ -78,6 +79,7 @@ EXEC_ORDER = [
     "rm",
     "kill",
     "krb_listccaches", "krb_dump_kirbi",
+    "launchagent",
     "coffee",
 ]
 
@@ -314,7 +316,7 @@ async def main():
 
     names_filter = set(args.bof.split(",")) if args.bof else None
 
-    bof_dir = BOF_BASE
+    bof_dir = BOF_BASE / args.os if args.os == "macos" else BOF_BASE
     if not bof_dir.exists():
         print(f"[-] BOF directory not found: {bof_dir}")
         sys.exit(1)
