@@ -154,8 +154,15 @@ def main():
     print(f"[*] Loading .so via dlopen (RTLD_NOW)...")
     print(f"[*] Constructor will bootstrap Crystal runtime...")
 
+    # ctypes.RTLD_NOW is not defined on all Python builds. os.RTLD_NOW is the
+    # portable constant on Linux; fall back to the numeric value (2) if neither
+    # is available. NOTE: an older copy of this script (e.g. before the
+    # os.RTLD_NOW fix) will crash here with AttributeError: module 'ctypes'
+    # has no attribute 'RTLD_NOW' — update the script on the target.
+    RTLD_NOW = getattr(os, "RTLD_NOW", None) or getattr(ctypes, "RTLD_NOW", None) or 2
+
     try:
-        lib = ctypes.CDLL(so_path, mode=os.RTLD_NOW)
+        lib = ctypes.CDLL(so_path, mode=RTLD_NOW)
     except OSError as e:
         print(f"[!] dlopen failed: {e}")
         print()

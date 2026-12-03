@@ -249,6 +249,7 @@ build_linux_cross() {
     local crystal_flags="$1"   # extra crystal flags (e.g. "-D debug")
     local output_file="$2"
     local description="$3"
+    local link_flags="${4:-}"   # extra linker flags (e.g. "-Wl,--strip-debug")
 
     local LINUX_CRYSTAL_TARGET="aarch64-linux-gnu"
     local LINUX_ZIG_TARGET="aarch64-linux-gnu"
@@ -286,10 +287,18 @@ build_linux_cross() {
     fi
 
     log_info "Phase 2: Zig → ELF binary (aarch64)"
+    # Note: host `strip` (x86_64 binutils) cannot process aarch64 ELF, so
+    # release builds strip at link time via --strip-debug instead.
+    # Note: -lunwind is required — Crystal's raise.cr calls the Itanium ABI
+    # unwinding API (_Unwind_GetRegionStart, _Unwind_RaiseException, ...).
+    # On Linux these symbols are not in libc (they live in libgcc/libunwind),
+    # so without -lunwind the link fails / dlopen reports "undefined symbol".
+    # Zig bundles a static libunwind for the target, so it stays self-contained.
     /opt/zig/zig cc \
         -target "${LINUX_ZIG_TARGET}" \
         "${OBJ_FILE}" \
         -o "${output_file}" \
+        ${link_flags} \
         -L"${LINUX_PREFIX}/lib" \
         -L"${LINUX_PREFIX}/lib64" \
         -Wl,--as-needed \
@@ -299,6 +308,7 @@ build_linux_cross() {
         -lgc \
         -levent \
         -lz \
+        -lunwind \
         -Wl,-Bdynamic \
         -lpthread \
         -ldl \
@@ -406,6 +416,7 @@ build_linux_cross_so() {
     local crystal_flags="$1"   # extra crystal flags (e.g. "-D debug")
     local output_file="$2"
     local description="$3"
+    local link_flags="${4:-}"   # extra linker flags (e.g. "-Wl,--strip-debug")
 
     local LINUX_CRYSTAL_TARGET="aarch64-linux-gnu"
     local LINUX_ZIG_TARGET="aarch64-linux-gnu"
@@ -458,12 +469,24 @@ build_linux_cross_so() {
     fi
 
     log_info "Phase 3: Zig → ELF shared object (aarch64)"
+    # Note: host `strip` (x86_64 binutils) cannot process aarch64 ELF, and
+    # `zig objcopy --strip-*` is unimplemented for ARM64 in this Zig version —
+    # so release builds strip at link time via --strip-debug instead. This keeps
+    # the .dynsym table (dark_agent_init stays exported) while removing debug
+    # sections (the ~28 MB of debug info comes from the static libs built with
+    # default -g flags).
+    # Note: -lunwind is required — Crystal's raise.cr calls the Itanium ABI
+    # unwinding API (_Unwind_GetRegionStart, _Unwind_RaiseException, ...).
+    # On Linux these symbols are not in libc (they live in libgcc/libunwind),
+    # so without -lunwind dlopen fails with "undefined symbol". Zig bundles a
+    # static libunwind for the target, so the .so stays self-contained.
     /opt/zig/zig cc \
         -target "${LINUX_ZIG_TARGET}" \
         -shared \
         "${OBJ_FILE}" \
         "${INIT_OBJ}" \
         -o "${output_file}" \
+        ${link_flags} \
         -L"${LINUX_PREFIX}/lib" \
         -L"${LINUX_PREFIX}/lib64" \
         -Wl,--as-needed \
@@ -473,6 +496,7 @@ build_linux_cross_so() {
         -lgc \
         -levent \
         -lz \
+        -lunwind \
         -Wl,-Bdynamic \
         -lpthread \
         -ldl \
@@ -489,7 +513,8 @@ build_linux_cross_so() {
 }
 
 build_linux_cross_so_release() {
-    build_linux_cross_so "--release --no-debug" "output/dark-agent-linux-aarch64.so" "release mode"
+    build_linux_cross_so "--release --no-debug" "output/dark-agent-linux-aarch64.so" "release mode" "-Wl,--strip-debug"
+    log_success "Stripped release .so ($(du -sh output/dark-agent-linux-aarch64.so | cut -f1))"
 }
 
 build_linux_cross_so_debug() {
@@ -497,8 +522,7 @@ build_linux_cross_so_debug() {
 }
 
 build_linux_cross_release() {
-    build_linux_cross "--release --no-debug" "output/dark-agent-linux-aarch64" "release mode"
-    strip output/dark-agent-linux-aarch64
+    build_linux_cross "--release --no-debug" "output/dark-agent-linux-aarch64" "release mode" "-Wl,--strip-debug"
     log_success "Stripped release binary ($(du -sh output/dark-agent-linux-aarch64 | cut -f1))"
 }
 

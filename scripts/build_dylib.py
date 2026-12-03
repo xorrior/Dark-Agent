@@ -62,7 +62,7 @@ async def main():
         name = param.get("name", "")
         value = param.get("value")
         if name == "output_format":
-            dylib_params.append({"name": "output_format", "value": "dylib"})
+            dylib_params.append({"name": "output_format", "value": "c-shared"})
         elif name == "debug_mode":
             dylib_params.append({"name": "debug_mode", "value": args.debug})
         else:
@@ -70,7 +70,7 @@ async def main():
 
     # If output_format wasn't in the original params, add it
     if not any(p["name"] == "output_format" for p in dylib_params):
-        dylib_params.append({"name": "output_format", "value": "dylib"})
+        dylib_params.append({"name": "output_format", "value": "c-shared"})
 
     # Extract C2 profile configuration from the existing payload
     c2_profiles = []
