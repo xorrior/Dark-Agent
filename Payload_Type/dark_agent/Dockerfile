@@ -37,8 +37,10 @@ RUN wget -q "https://github.com/crystal-lang/crystal/releases/download/1.20.1/cr
 
 # ldid: re-signs Mach-O ad-hoc code signatures after Zig linking on ubuntu:18.04.
 # Zig on older glibc computes incorrect page hashes — ldid recomputes them correctly.
+# -fpermissive: ldid master passes const X509_NAME* to X509_NAME_get_index_by_NID,
+# which is a hard error in C++ against OpenSSL 1.1 headers (compiler suggests -fpermissive).
 RUN git clone --depth 1 https://github.com/ProcursusTeam/ldid.git /tmp/ldid && \
-    cd /tmp/ldid && make LDFLAGS="-lplist" && install -m755 ldid /usr/local/bin/ && \
+    cd /tmp/ldid && make CXXFLAGS="-fpermissive" LDFLAGS="-lplist" && install -m755 ldid /usr/local/bin/ && \
     rm -rf /tmp/ldid
 
 # rcodesign: emits SHA-256 CodeDirectory required by macOS 14+.
